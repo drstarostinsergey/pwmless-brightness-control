@@ -4,7 +4,7 @@ A plugin for [Decky](https://decky.xyz/) that can control the brightness of the 
 
 John 3:16
 
-The app adds a brightness slider inside the decky plugin.
+The app adds a brightness slider inside the Decky plugin. The frontend is built for Decky Loader 4.0 and its ES-module-based Steam UI.
 
 ## Attribution
 

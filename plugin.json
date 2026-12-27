@@ -2,6 +2,7 @@
   "name": "PWMless Brightness",
   "author": "Daniel Stoynev",
   "flags": [],
+  "api_version": 1,
   "publish": {
     "tags": ["pwm", "brightness"],
     "description": "Developed for people with sentivitity to PWM flickering. Allows you to adjust brightness without affecting PWM using a simple slider. The optimal way to use this is to set the brightness of the Steam Deck to 100% and then use the slider to adjust the brightness without affecting PWM.",
