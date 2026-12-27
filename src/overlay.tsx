@@ -18,8 +18,8 @@
  * which is copyright (c) libvibrant and licensed under GNU General Public License v3.0.
  */
 
-import { findModuleChild } from "decky-frontend-lib";
-import { useEffect, useState, VFC } from "react";
+import { findModuleExport } from "@decky/ui";
+import { FC, useEffect } from "react";
 
 enum UIComposition {
   Hidden = 0,
@@ -33,28 +33,29 @@ type UseUIComposition = (composition: UIComposition) => {
   releaseComposition: () => void;
 };
 
-const useUIComposition: UseUIComposition = findModuleChild((m) => {
-  if (typeof m !== "object") return undefined;
-  for (let prop in m) {
-    if (
-      typeof m[prop] === "function" &&
-      m[prop].toString().includes("AddMinimumCompositionStateRequest") &&
-      m[prop].toString().includes("ChangeMinimumCompositionStateRequest") &&
-      m[prop].toString().includes("RemoveMinimumCompositionStateRequest") &&
-      !m[prop].toString().includes("m_mapCompositionStateRequests")
-    ) {
-      return m[prop];
-    }
-  }
-});
+const useUIComposition: UseUIComposition = findModuleExport(
+  (candidate) =>
+    typeof candidate === "function" &&
+    candidate.toString().includes("AddMinimumCompositionStateRequest") &&
+    candidate.toString().includes("ChangeMinimumCompositionStateRequest") &&
+    candidate.toString().includes("RemoveMinimumCompositionStateRequest") &&
+    !candidate.toString().includes("m_mapCompositionStateRequests"),
+) as UseUIComposition;
 
-const UICompositionProxy: VFC = () => {
-  useUIComposition(UIComposition.Notification);
+const UICompositionProxy: FC = () => {
+  const { releaseComposition } = useUIComposition(UIComposition.Notification);
+  useEffect(() => releaseComposition, [releaseComposition]);
   return null;
 };
 
-const Overlay = ({ opacity = 0.5, backgroundColor = 'black' }) => {
-  return (<div
+const Overlay = ({
+  opacity = 0.5,
+  backgroundColor = "black",
+}: {
+  opacity?: number;
+  backgroundColor?: string;
+}) => (
+  <div
     id="brightness_bar_container"
     style={{
       left: 0,
@@ -62,14 +63,14 @@ const Overlay = ({ opacity = 0.5, backgroundColor = 'black' }) => {
       width: "100vw",
       height: "100vh",
       background: backgroundColor,
-      zIndex: 7001, // volume bar is 7000
+      zIndex: 7001,
       position: "fixed",
       opacity,
-      pointerEvents: "none"
+      pointerEvents: "none",
     }}
   >
     <UICompositionProxy />
-  </div>)
-};
+  </div>
+);
 
 export default Overlay;

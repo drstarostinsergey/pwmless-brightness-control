@@ -20,31 +20,31 @@
  */
 
 import {
-  definePlugin,
   PanelSection,
   PanelSectionRow,
   SliderField,
-  ServerAPI,
   staticClasses,
-} from "decky-frontend-lib";
+} from "@decky/ui";
+import { definePlugin, routerHook } from "@decky/api";
 import { useState } from "react";
 import { FaEyeDropper } from "react-icons/fa";
 import Overlay from "./overlay";
 
-const getOpacityValue = () => {
-  return parseFloat(localStorage.getItem("pwmlessbrightness") ?? "0.5")
-}
+const getOpacityValue = () =>
+  parseFloat(localStorage.getItem("pwmlessbrightness") ?? "0.5");
 
-const getPwmBrightnessPercent = () => {
-  return 100 - (getOpacityValue() * 100)
-}
+const getPwmBrightnessPercent = () => 100 - getOpacityValue() * 100;
 
-const BrightnessSettings = ({ onBrightnessChange }) => {
+const BrightnessSettings = ({
+  onBrightnessChange,
+}: {
+  onBrightnessChange: (percent: number) => void;
+}) => {
   const [opacity, setOpacity] = useState(getPwmBrightnessPercent());
 
-  const updateBrightness = async (newOpacity: number) => {
+  const updateBrightness = (newOpacity: number) => {
     setOpacity(newOpacity);
-    onBrightnessChange(newOpacity)
+    onBrightnessChange(newOpacity);
   };
 
   return (
@@ -64,35 +64,39 @@ const BrightnessSettings = ({ onBrightnessChange }) => {
   );
 };
 
-let pwmOpacity = getOpacityValue()
-let brightnessUpdateTimeout: NodeJS.Timeout | null = null; 
+let pwmOpacity = getOpacityValue();
+let brightnessUpdateTimeout: ReturnType<typeof setTimeout> | null = null;
+let overlayAddTimeout: ReturnType<typeof setTimeout> | null = null;
 
-export default definePlugin((serverAPI: ServerAPI) => {
-  // Function to update brightness & trigger re-render of overlay
+export default definePlugin(() => {
+  const addOverlay = () =>
+    routerHook.addGlobalComponent("BlackOverlay", (props) => (
+      <Overlay {...props} opacity={pwmOpacity} />
+    ));
+
   const updateBrightness = (percent: number) => {
-    pwmOpacity = (100 - percent) / 100
-    localStorage.setItem("pwmlessbrightness", pwmOpacity.toString())
-    if (brightnessUpdateTimeout) {
-      clearTimeout(brightnessUpdateTimeout);
-    }
-  
-    // Set a new timeout for 2 seconds
+    pwmOpacity = (100 - percent) / 100;
+    localStorage.setItem("pwmlessbrightness", pwmOpacity.toString());
+    if (brightnessUpdateTimeout) clearTimeout(brightnessUpdateTimeout);
+    if (overlayAddTimeout) clearTimeout(overlayAddTimeout);
+
     brightnessUpdateTimeout = setTimeout(() => {
-      serverAPI.routerHook.removeGlobalComponent("BlackOverlay");
-  
-      setTimeout(() => {
-        serverAPI.routerHook.addGlobalComponent(
-          "BlackOverlay",
-          (props) => <Overlay {...props} opacity={pwmOpacity} />
-        );
-      }, 10); // Small delay to ensure proper re-render
-    }, 2000); // Wait 2 seconds after the last update
+      routerHook.removeGlobalComponent("BlackOverlay");
+      overlayAddTimeout = setTimeout(addOverlay, 10);
+    }, 2000);
   };
 
-  serverAPI.routerHook.addGlobalComponent("BlackOverlay", (props) => <Overlay {...props} opacity={pwmOpacity} />);
+  addOverlay();
 
   return {
-  title: <div className={staticClasses.Title}>PWMless Brightness</div>,
-  content: <BrightnessSettings onBrightnessChange={updateBrightness} />,
-  icon: <FaEyeDropper />,
-}});
+    name: "PWMless Brightness",
+    titleView: <div className={staticClasses.Title}>PWMless Brightness</div>,
+    content: <BrightnessSettings onBrightnessChange={updateBrightness} />,
+    icon: <FaEyeDropper />,
+    onDismount() {
+      if (brightnessUpdateTimeout) clearTimeout(brightnessUpdateTimeout);
+      if (overlayAddTimeout) clearTimeout(overlayAddTimeout);
+      routerHook.removeGlobalComponent("BlackOverlay");
+    },
+  };
+});
